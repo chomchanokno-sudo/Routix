@@ -1,0 +1,409 @@
+```html
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TruckRoute Pro</title>
+
+<style>
+
+:root{
+--bg:#0a0c10;
+--surface:#111520;
+--card:#161b28;
+--border:#1e2a3a;
+--accent:#f5a623;
+--accent2:#00d4ff;
+--accent3:#00e676;
+--danger:#ff4757;
+--text:#e8eaf0;
+--muted:#5a6a80;
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+body{
+font-family:Sarabun,Arial;
+background:var(--bg);
+color:var(--text);
+}
+
+header{
+height:70px;
+display:flex;
+align-items:center;
+justify-content:space-between;
+padding:0 30px;
+background:#0f1725;
+border-bottom:2px solid var(--accent);
+}
+
+.logo{
+font-size:22px;
+font-weight:700;
+color:var(--accent);
+}
+
+.main{
+display:grid;
+grid-template-columns:420px 1fr;
+height:calc(100vh - 70px);
+}
+
+.sidebar{
+background:var(--surface);
+border-right:1px solid var(--border);
+padding:20px;
+overflow:auto;
+}
+
+.panel{
+background:var(--card);
+border:1px solid var(--border);
+border-radius:10px;
+margin-bottom:18px;
+}
+
+.panel-header{
+padding:12px 16px;
+border-bottom:1px solid var(--border);
+font-weight:700;
+color:var(--accent);
+font-size:13px;
+}
+
+.panel-body{
+padding:16px;
+}
+
+input,select{
+width:100%;
+padding:9px;
+margin-bottom:10px;
+border-radius:6px;
+border:1px solid var(--border);
+background:#0d1320;
+color:var(--text);
+}
+
+button{
+width:100%;
+padding:14px;
+border:none;
+border-radius:8px;
+background:linear-gradient(135deg,var(--accent),#e08800);
+font-weight:700;
+cursor:pointer;
+}
+
+.waypoint{
+display:flex;
+gap:6px;
+margin-bottom:8px;
+}
+
+.map-area{
+padding:20px;
+overflow:auto;
+}
+
+canvas{
+width:100%;
+height:380px;
+background:#0a0f1a;
+border-radius:10px;
+margin-bottom:20px;
+}
+
+.route-cards{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:15px;
+}
+
+.route-card{
+background:var(--card);
+border:2px solid var(--border);
+border-radius:10px;
+padding:16px;
+}
+
+.route-card.best{
+border-color:var(--accent3);
+}
+
+.route-title{
+font-weight:700;
+margin-bottom:10px;
+}
+
+.stat{
+display:flex;
+justify-content:space-between;
+margin-bottom:6px;
+}
+
+.fuel-bar{
+height:8px;
+border-radius:4px;
+background:#1a2235;
+margin-top:8px;
+overflow:hidden;
+}
+
+.fillA{
+height:100%;
+background:var(--accent);
+}
+
+.fillB{
+height:100%;
+background:var(--accent2);
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:20px;
+}
+
+th,td{
+padding:10px;
+border-bottom:1px solid var(--border);
+font-size:13px;
+}
+
+th{
+color:var(--muted);
+text-align:left;
+}
+
+.best{
+color:var(--accent3);
+font-weight:700;
+}
+
+.path{
+background:var(--card);
+padding:10px;
+border-radius:8px;
+margin-bottom:12px;
+}
+
+.node{
+display:inline-block;
+padding:4px 10px;
+border-radius:6px;
+background:#1a2235;
+margin-right:6px;
+font-size:12px;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="logo">🚚 TruckRoute Pro</div>
+<div>AI Route Optimizer</div>
+</header>
+
+<div class="main">
+
+<div class="sidebar">
+
+<div class="panel">
+<div class="panel-header">TRUCK CONFIG</div>
+<div class="panel-body">
+
+<label>Vehicle</label>
+<select id="vehicle">
+<option>10 Wheeler</option>
+<option>Trailer</option>
+</select>
+
+<label>Fuel Consumption (L/100km)</label>
+<input id="consumption" value="28">
+
+<label>Fuel Price</label>
+<input id="fuelPrice" value="32.5">
+
+</div>
+</div>
+
+<div class="panel">
+<div class="panel-header">WAYPOINTS</div>
+<div class="panel-body" id="waypoints">
+
+<div class="waypoint"><input value="Bangkok"></div>
+<div class="waypoint"><input value="Saraburi"></div>
+<div class="waypoint"><input value="Korat"></div>
+
+<button onclick="addWaypoint()">+ Add waypoint</button>
+
+</div>
+</div>
+
+<button onclick="calculateRoutes()">CALCULATE ROUTES</button>
+
+</div>
+
+
+<div class="map-area">
+
+<div class="path" id="path"></div>
+
+<canvas id="map" width="900" height="380"></canvas>
+
+<div class="route-cards">
+
+<div class="route-card" id="routeA">
+<div class="route-title">Route A</div>
+<div class="stat"><span>Distance</span><span id="distA"></span></div>
+<div class="stat"><span>Time</span><span id="timeA"></span></div>
+<div class="stat"><span>Fuel</span><span id="fuelA"></span></div>
+<div class="stat"><span>Cost</span><span id="costA"></span></div>
+<div class="stat"><span>CO₂</span><span id="co2A"></span></div>
+<div class="fuel-bar"><div class="fillA" id="barA"></div></div>
+</div>
+
+<div class="route-card" id="routeB">
+<div class="route-title">Route B</div>
+<div class="stat"><span>Distance</span><span id="distB"></span></div>
+<div class="stat"><span>Time</span><span id="timeB"></span></div>
+<div class="stat"><span>Fuel</span><span id="fuelB"></span></div>
+<div class="stat"><span>Cost</span><span id="costB"></span></div>
+<div class="stat"><span>CO₂</span><span id="co2B"></span></div>
+<div class="fuel-bar"><div class="fillB" id="barB"></div></div>
+</div>
+
+</div>
+
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Distance</th>
+<th>Fuel</th>
+<th>Cost</th>
+<th>CO₂</th>
+</tr>
+</thead>
+<tbody id="table"></tbody>
+</table>
+
+</div>
+
+</div>
+
+<script>
+
+function addWaypoint(){
+
+let div=document.createElement("div")
+div.className="waypoint"
+div.innerHTML='<input placeholder="Stop">'
+document.getElementById("waypoints").insertBefore(div,document.querySelector("#waypoints button"))
+
+}
+
+function calculateRoutes(){
+
+let cons=parseFloat(document.getElementById("consumption").value)
+let fuelPrice=parseFloat(document.getElementById("fuelPrice").value)
+
+let distA=120+Math.random()*40
+let distB=110+Math.random()*40
+
+let fuelA=distA/100*cons
+let fuelB=distB/100*cons
+
+let costA=fuelA*fuelPrice
+let costB=fuelB*fuelPrice
+
+let co2A=fuelA*2.68
+let co2B=fuelB*2.68
+
+let timeA=distA/60
+let timeB=distB/65
+
+distA=distA.toFixed(1)
+distB=distB.toFixed(1)
+
+document.getElementById("distA").innerText=distA+" km"
+document.getElementById("distB").innerText=distB+" km"
+
+document.getElementById("fuelA").innerText=fuelA.toFixed(1)+" L"
+document.getElementById("fuelB").innerText=fuelB.toFixed(1)+" L"
+
+document.getElementById("costA").innerText="฿"+costA.toFixed(0)
+document.getElementById("costB").innerText="฿"+costB.toFixed(0)
+
+document.getElementById("co2A").innerText=co2A.toFixed(1)+" kg"
+document.getElementById("co2B").innerText=co2B.toFixed(1)+" kg"
+
+document.getElementById("timeA").innerText=timeA.toFixed(2)+" h"
+document.getElementById("timeB").innerText=timeB.toFixed(2)+" h"
+
+document.getElementById("barA").style.width=fuelA*2+"%"
+document.getElementById("barB").style.width=fuelB*2+"%"
+
+let best = costA < costB ? "A":"B"
+
+document.getElementById("routeA").classList.remove("best")
+document.getElementById("routeB").classList.remove("best")
+document.getElementById("route"+best).classList.add("best")
+
+document.getElementById("table").innerHTML=
+`<tr><td>Route A</td><td>${distA}</td><td>${fuelA.toFixed(1)}</td><td>${costA.toFixed(0)}</td><td>${co2A.toFixed(1)}</td></tr>
+<tr class="best"><td>Route B</td><td>${distB}</td><td>${fuelB.toFixed(1)}</td><td>${costB.toFixed(0)}</td><td>${co2B.toFixed(1)}</td></tr>`
+
+drawMap()
+showPath()
+
+}
+
+function drawMap(){
+
+let c=document.getElementById("map")
+let ctx=c.getContext("2d")
+
+ctx.clearRect(0,0,c.width,c.height)
+
+ctx.lineWidth=4
+
+ctx.strokeStyle="#f5a623"
+ctx.beginPath()
+ctx.moveTo(80,180)
+ctx.quadraticCurveTo(400,80,820,180)
+ctx.stroke()
+
+ctx.strokeStyle="#00d4ff"
+ctx.beginPath()
+ctx.moveTo(80,210)
+ctx.quadraticCurveTo(400,300,820,210)
+ctx.stroke()
+
+}
+
+function showPath(){
+
+let nodes=document.querySelectorAll("#waypoints input")
+
+let html=""
+
+nodes.forEach(n=>{
+html+=`<span class="node">${n.value}</span>`
+})
+
+document.getElementById("path").innerHTML=html
+
+}
+
+</script>
+
+</body>
+</html>
+```
